@@ -1,0 +1,520 @@
+\documentclass[11pt,a4paper]{article}
+
+\usepackage{fontspec}
+\usepackage[a4paper,margin=1in]{geometry}
+\usepackage{microtype}
+\usepackage{amsmath}
+\usepackage{booktabs}
+\usepackage{graphicx}
+\usepackage{float}
+\usepackage[font=small,labelfont=bf,skip=6pt]{caption}
+\usepackage[hidelinks]{hyperref}
+
+\graphicspath{{figures/}}
+\input{generated/numbers.tex}
+\input{meta.tex}
+
+\setlength{\tabcolsep}{5pt}
+\renewcommand{\arraystretch}{1.1}
+\frenchspacing
+
+\title{Moving the first gate from level 30 to level 40 in Cookie Cats\\[4pt]
+\large Experiment readout and recommendation}
+\author{\reportauthor}
+\date{\reportdate}
+
+\begin{document}
+\maketitle
+
+\section*{Summary}
+
+Cookie Cats makes players wait, or pay, when they reach a gate in the level
+sequence. The first gate has been at level 30. This experiment moved it to level 40
+for a random half of \NTotal{} new players, to test whether meeting the gate later
+keeps more players in the game.
+
+It does not. The recommendation is to keep the gate at level 30.
+
+Seven days after install, \SevenRateTreatment\% of players with the gate at level 40
+were still playing, against \SevenRateControl\% with the gate at level 30. The
+difference is \SevenDiff{} percentage points, with a 95\% confidence interval from
+\SevenLower{} to \SevenUpper{} ($p = \SevenP$). The interval lies entirely below
+zero, which under the decision rule fixed before the analysis means the change
+should not ship. The number of rounds played, the guardrail metric, did not differ
+between the arms.
+
+Two integrity checks returned borderline results, and they affect how much weight
+the size of the effect can bear, though not its direction. The arms are slightly
+unequal in size ($p = \SrmP$ against an even split), and players in the level-40 arm
+were already a little less engaged before either gate could have affected them.
+Allowing for that, the estimated loss is closer to \AdjAbsDiff{} percentage points
+than \SevenAbsDiff. None of the analyses in this report, including the least
+favourable one, produces an estimate in favour of level 40.
+
+The practical reading is therefore: do not move the gate, treat the loss in 7-day
+retention as somewhere between about half a point and eight tenths of a point, and
+have the assignment and logging for this experiment checked before the figure is
+used for planning.
+
+\section{Background and design}
+
+A gate interrupts play. The case for placing it later is that players are more
+invested by level 40 and more likely to tolerate the interruption. The case for
+placing it earlier is that an enforced pause may bring players back on a later day
+rather than letting them play to exhaustion in one sitting. The experiment was run
+to find out which effect dominates.
+
+New players were assigned at install to one of two versions of the game. In the
+control version (\texttt{gate\_30}) the first gate is at level 30, as it has been.
+In the treatment version (\texttt{gate\_40}) it is at level 40. The versions are
+otherwise the same. Each player contributes one record with their assigned version,
+the number of rounds they played in the 14 days after install, and whether they
+opened the game one day and seven days after install.
+
+The metrics, tests and decision rule were written down before any outcome was
+tabulated by arm (see \texttt{docs/analysis\_plan.md} in the repository). The
+primary metric is 7-day retention, because few players reach level 30 on their
+first day and 1-day retention is therefore measured mostly before the two versions
+differ. One-day retention is secondary. Rounds played is a guardrail: a change that
+left retention alone but reduced play would still be unwelcome. The decision rule
+is to move the gate only if the 95\% interval for the difference in 7-day retention
+lies entirely above zero and the guardrail shows no harm, and to keep it at level
+30 otherwise.
+
+\section{Data and integrity checks}
+
+The dataset has \NTotal{} rows, one per player, with no missing values and no
+duplicated player identifiers. \NControl{} players are in the control arm and
+\NTreatment{} in the treatment arm.
+
+\paragraph{Sample ratio.} The intended split is not documented with the data. If
+it was even, the arms differ by \SrmImbalance{} players, a control share of
+\ShareControl\%. A chi-square test against an even split gives
+$\chi^2 = \SrmChi$, $p = \SrmP$. The threshold set in the analysis plan for
+treating this as a failure is $p < 0.001$, the convention for sample ratio checks,
+where a stricter threshold is used because the check is run on every experiment.
+The result does not cross that threshold, but it is small enough to note. It is
+taken up again in Section~\ref{sec:pregate}.
+
+\paragraph{Rounds played.} The distribution is strongly right-skewed: the median
+player plays \RoundsMedianControl{} rounds and \NZeroRounds{} players
+(\PctZeroRounds\%) install the game and never play. One control-arm record shows
+\MaxRounds{} rounds in 14 days, about one round every 24 seconds without pause for
+two weeks. The next highest value is \SecondMaxRounds. The record is kept in the
+retention analyses, where it is a single player among \NTotal, and the rounds
+analysis is reported with and without it.
+
+\paragraph{Internal consistency.} \NSevenNotOne{} players were active on day 7
+but not on day 1. This is expected, since each flag refers to one specific day.
+\NRetainedZeroRounds{} players have a retention flag but no rounds played, which
+is consistent with opening the game without starting a round. Neither pattern
+suggests a recording fault.
+
+\section{Methods}
+
+Retention in each arm is a proportion, and the effect of interest is the difference
+between them, treatment minus control. The difference is tested with a two-sided
+two-proportion $z$-test at the 5\% level. Its confidence interval is the Newcombe
+hybrid score interval, which holds its nominal coverage better than the usual Wald
+interval. A bootstrap interval with \NBoot{} resamples is computed as a check on
+the analytic one.
+
+Rounds played is too skewed for a comparison of means to rest on normal theory, so
+the difference in means is given a bootstrap interval, and the two distributions
+are also compared with a Mann--Whitney test. The $p$-values for the secondary
+metric and the guardrail are adjusted together by the Holm method. The primary
+test is a single pre-specified comparison and is not adjusted.
+
+With about 45{,}000 players in each arm, the experiment had 80\% power to detect a
+change of \SevenMde{} percentage points in 7-day retention and \OneMde{} points in
+1-day retention. Formulas and references are in Appendix~\ref{app:methods}.
+
+\section{Results}
+
+\subsection{Retention}
+
+Table~\ref{tab:retention} gives the retention results. Seven-day retention is
+lower with the gate at level 40 by \SevenAbsDiff{} percentage points, a relative
+fall of about 4\% (95\% interval for the relative change: \SevenRelativeLower\% to
+\SevenRelativeUpper\%). In absolute terms that is about \SevenPerHundredK{} fewer
+players still active at day 7 for every 100{,}000 installs, with an interval of
+\SevenPerHundredKLow{} to \SevenPerHundredKHigh.
+
+\begin{table}[ht]
+\centering
+\small
+\input{generated/tab_retention.tex}
+\caption{Retention by arm. Differences are gate at level 40 minus gate at level 30,
+with Newcombe 95\% intervals. The Holm adjustment covers the secondary metric and
+the guardrail.}
+\label{tab:retention}
+\end{table}
+
+One-day retention is also lower in the treatment arm, by \OneAbsDiff{} points, but
+the interval includes zero ($p = \OneP$; Holm-adjusted $p = \OnePHolm$). Taken
+alone this is not evidence of an effect. It is, however, in the same direction as
+the 7-day result at a point where very few players have reached either gate, and
+that is the first sign of the issue discussed in Section~\ref{sec:pregate}.
+
+The analytic and bootstrap intervals for the primary metric agree to the second
+decimal place (Figure~\ref{fig:bootstrap} and Table~\ref{tab:intervals}), so the
+result does not depend on the choice of interval method.
+
+\begin{figure}[ht]
+\centering
+\includegraphics[width=0.72\textwidth]{fig_bootstrap.pdf}
+\caption{Bootstrap distribution of the difference in 7-day retention (\NBoot{}
+resamples), with the normal approximation overlaid. Dashed lines mark the 95\%
+percentile interval. The solid vertical line is zero.}
+\label{fig:bootstrap}
+\end{figure}
+
+\subsection{Rounds played}
+
+Mean rounds played is almost identical in the two arms once the implausible record
+is set aside: \RoundsMeanControl{} with the gate at level 30 and
+\RoundsMeanTreatment{} at level 40, a difference of \RoundsDiff{} rounds (95\%
+interval \RoundsLower{} to \RoundsUpper). With that record included the control
+mean rises by more than a full round and its standard deviation goes from
+\RoundsSdControl{} to \RoundsSdControlAll, which shows how far a single value can
+move a mean on data of this shape (Table~\ref{tab:rounds}).
+
+\begin{table}[ht]
+\centering
+\small
+\input{generated/tab_rounds.tex}
+\caption{Rounds played in the first 14 days. Intervals are bootstrap percentile
+intervals. Quantiles exclude the implausible record, which does not affect them.}
+\label{tab:rounds}
+\end{table}
+
+The Mann--Whitney test gives $p = \RoundsPMw$ (Holm-adjusted $p = \RoundsPHolm$).
+The probability that a randomly chosen treatment player played more rounds than a
+randomly chosen control player is \RoundsPs, against 0.5 if the distributions were
+the same. This is a small difference in the shape of the distribution rather than
+in its mean, and Section~\ref{sec:pregate} shows where it comes from. The guardrail
+condition, an interval for the difference in means lying entirely below zero, is
+not met. There is no evidence that moving the gate reduces total play.
+
+\section{Did the arms differ before the gate?}
+\label{sec:pregate}
+
+\subsection{Reasoning}
+
+Passing a level takes at least one round, so a player who has played fewer than 30
+rounds cannot have reached level 30. Up to that point the two versions of the game
+are the same. Two things follow. Whether a player gets as far as 30 rounds cannot
+depend on which arm they are in, and among players who stop short of 30 rounds,
+retention cannot depend on arm either. Both are placebo checks: comparisons where
+the true effect of the gate is known to be zero, so that a difference points to
+something other than the gate.
+
+\subsection{What the checks show}
+
+Figure~\ref{fig:progression} plots, for each number of rounds $k$, the difference
+between arms in the share of players who played at least $k$ rounds. If the arms
+were equivalent before the gate, the curve would sit on zero up to $k = 30$. It
+does not. From about five rounds onward the treatment arm is behind by 0.6 to 1.0
+percentage points. At 20 rounds the gap is \CurveTwentyDiff{} points (95\% interval
+\CurveTwentyLower{} to \CurveTwentyUpper). At the pre-specified cutoff of 30
+rounds, \ReachControl\% of control players and \ReachTreatment\% of treatment
+players had got that far, a difference of \ReachDiff{} points ($p = \ReachP$).
+
+\begin{figure}[ht]
+\centering
+\includegraphics[width=\textwidth]{fig_progression.pdf}
+\caption{Difference between arms (gate at level 40 minus gate at level 30) in the
+share of players with at least $k$ rounds, with a pointwise 95\% bootstrap band.
+A player needs at least 30 rounds to reach the first gate in the control arm and
+at least 40 in the treatment arm.}
+\label{fig:progression}
+\end{figure}
+
+The second check agrees with the first. Among players with fewer than 30 rounds,
+7-day retention is \PlaceboSevenRateControl\% in control and
+\PlaceboSevenRateTreatment\% in treatment, a difference of \PlaceboSevenDiff{}
+points ($p = \PlaceboSevenP$; Holm-adjusted $p = \PlaceboSevenPHolm$).
+
+The figure also shows the gates doing what they are designed to do. Between 30 and
+40 rounds the curve rises steeply, as control players are held at their gate while
+treatment players continue. By 50 rounds the treatment arm is ahead by
+\CurveFiftyDiff{} points (95\% interval \CurveFiftyLower{} to \CurveFiftyUpper),
+having started the stretch nearly a point behind. After 40 rounds the treatment
+arm meets its own gate and the gap closes again, to \CurveHundredDiff{} points at
+100 rounds. This is the shape difference picked up by the Mann--Whitney test, and
+it is the reason mean rounds is unchanged: the gate moves where players pause, not
+how much they play in total.
+
+\subsection{Interpretation}
+
+There are three explanations for a difference before the gate, and the data do not
+decide between them.
+
+The first is chance. The two pre-specified placebo checks give $p$-values of
+\ReachP{} and \PlaceboSevenP. Neither is strong evidence, and the second does not
+survive adjustment. The progression curve looks persuasive, but its points are
+highly correlated, since a player who reaches 20 rounds has also reached 19, so it
+amounts to much less than a hundred independent confirmations.
+
+The second is a fault in assignment or logging. The sample ratio check is also
+borderline ($p = \SrmP$), with the surplus in the treatment arm, and the treatment
+arm is the less engaged one. A process that added a few hundred low-activity
+records to the treatment arm would produce both. Three mild signals pointing the
+same way deserve more attention than any one of them would.
+
+The third is that the reasoning above is wrong for this game, for example if
+rounds are not recorded in the way assumed here. Nothing in the data
+documentation suggests so, but it cannot be ruled out from the data alone.
+
+\subsection{Effect among players who reached the gate}
+
+Because reaching 30 rounds is determined before the versions differ, the comparison
+can be restricted to players who did so without breaking the randomisation. Among
+them, 7-day retention is \TrigSevenRateControl\% in control and
+\TrigSevenRateTreatment\% in treatment: a difference of \TrigSevenDiff{} points
+with a 95\% interval from \TrigSevenLower{} to \TrigSevenUpper{}
+($p = \TrigSevenP$). The estimate is the same size as the headline figure, but with
+\TrigSevenNControl{} players per arm instead of 45{,}000 the interval is twice as
+wide and includes zero. One-day retention in this group is essentially equal
+between arms (\TrigOneRateControl\% and \TrigOneRateTreatment\%), as it should be
+if the gate acts after the first day.
+
+\begin{table}[ht]
+\centering
+\footnotesize
+\setlength{\tabcolsep}{3.5pt}
+\input{generated/tab_triggered.tex}
+\caption{Seven-day retention by whether the player reached 30 rounds. The Holm
+adjustment covers the two subgroup tests. The last row combines the two subgroup
+differences with weights equal to each subgroup's share of all players.}
+\label{tab:triggered}
+\end{table}
+
+\subsection{Allowing for the imbalance}
+
+The headline difference of \SevenDiff{} points can be split into three parts. The
+difference among players who reached 30 rounds contributes \PartReached{} points.
+The difference among players who did not contributes \PartBelow{} points. The
+remaining \PartComposition{} points arise because the treatment arm has fewer
+players in the high-retention group to begin with. Only the first part,
+\PartReachedShare\% of the total, comes from players the gate could have affected.
+
+Standardising both arms to the same mix of the two groups removes the third part.
+The standardised difference is \AdjDiff{} points (95\% interval \AdjLower{} to
+\AdjUpper, $p = \AdjP$). This analysis was not in the plan. It was added after the
+placebo checks came back, and should be read as a sensitivity analysis and not as
+a replacement for the primary result. It is still below zero.
+Figure~\ref{fig:effects} sets the estimates side by side.
+
+\begin{figure}[ht]
+\centering
+\includegraphics[width=\textwidth]{fig_effects.pdf}
+\caption{Estimated differences in retention with 95\% intervals. The filled marker
+is the pre-specified primary analysis.}
+\label{fig:effects}
+\end{figure}
+
+\section{Sensitivity}
+
+Table~\ref{tab:sensitivity} re-estimates the primary result under the alternatives
+listed in the analysis plan, followed by three post hoc analyses prompted by
+Section~\ref{sec:pregate}. The planned alternatives change nothing: the interval
+method, the choice of test, and the exclusion of players who never played or of
+the implausible record all leave the estimate within 0.01 points of the primary
+figure.
+
+\begin{table}[ht]
+\centering
+\small
+\input{generated/tab_sensitivity.tex}
+\caption{Difference in 7-day retention under alternative analyses. Rows above the
+gap were specified in the analysis plan. Rows below it are post hoc.}
+\label{tab:sensitivity}
+\end{table}
+
+The last row is a deliberately pessimistic bound. It supposes that the whole
+surplus of \BoundSurplus{} players in the treatment arm consists of records that
+should not be there, and that none of them was retained at day 7. Removing them
+raises treatment retention as far as the imbalance allows, to
+\BoundRateTreatment\%. Even then the estimate is \BoundDiff{} points, with an
+interval from \BoundLower{} to \BoundUpper. Under the decision rule an interval
+that includes zero also means keeping the gate where it is, so the recommendation
+is the same in every row of the table.
+
+\section{Limitations}
+
+\begin{itemize}
+\item \emph{No revenue data.} The gate exists to prompt purchases. A later gate
+could in principle earn more per player even with lower retention, and this
+dataset cannot show whether it does. The recommendation rests on retention alone.
+\item \emph{Unresolved integrity signals.} The arm imbalance and the difference in
+early engagement could be chance. If they are not, the size of the estimated
+effect is biased by an unknown amount. The direction survives the bound in
+Section~6, but the magnitude should be quoted as a range.
+\item \emph{No player attributes or dates.} Platform, country, acquisition channel
+and install date are not available. The result is an average over whatever mix of
+players was enrolled, and effects that differ by segment, or that fade as the
+change stops being new, cannot be examined.
+\item \emph{Retention is observed on two days only.} Nothing is known about
+behaviour after day 7, which is where a difference in long-run value would show.
+\item \emph{The rounds-to-level argument is an assumption.} The analyses in
+Section~\ref{sec:pregate} depend on a player needing at least 30 rounds to reach
+level 30. Repeating them with a cutoff of 25 rounds gives a standardised difference
+of \AdjTwentyFiveDiff{} points (\AdjTwentyFiveLower{} to \AdjTwentyFiveUpper), so
+the conclusion does not hinge on the exact figure.
+\end{itemize}
+
+\section{Recommendation}
+
+Keep the first gate at level 30.
+
+The pre-specified analysis shows lower 7-day retention with the gate at level 40,
+and the decision rule set in advance gives a clear answer. The integrity questions
+raised in Section~\ref{sec:pregate} reduce confidence in the size of the loss, not
+in the decision: across every analysis in this report the estimate lies between
+\TrigSevenDiff{} and \AdjTwentyFiveDiff{} points, and none favours the change.
+Keeping the incumbent is also the lower-risk choice if the true effect is near
+zero.
+
+Three follow-up actions are suggested.
+
+\begin{enumerate}
+\item Ask engineering to confirm the intended allocation ratio and to check the
+assignment and event logging for this experiment, in particular whether any
+records were created without a genuine install. This would settle which of the
+explanations in Section~\ref{sec:pregate} applies.
+\item Add a sample ratio check and a pre-exposure engagement check to the standard
+experiment readout, so that a similar pattern is caught while a test is still
+running.
+\item If the gate position is tested again, record purchases alongside retention
+and log the day each player first reaches the gate. The first addresses the main
+limitation of this analysis. The second allows the comparison to be restricted to
+exposed players directly, without the argument from rounds played.
+\end{enumerate}
+
+\appendix
+
+\section{Statistical methods}
+\label{app:methods}
+
+Write $x_j$ for the number of retained players and $n_j$ for the number of players
+in arm $j$, with $j = 1$ for control and $j = 2$ for treatment, and
+$\hat p_j = x_j / n_j$. The estimated effect is $\hat\delta = \hat p_2 - \hat p_1$.
+
+\paragraph{Test.} With pooled proportion $\bar p = (x_1 + x_2)/(n_1 + n_2)$, the
+test statistic is
+\[
+z = \frac{\hat p_2 - \hat p_1}{\sqrt{\bar p (1 - \bar p)\left(\frac{1}{n_1} +
+\frac{1}{n_2}\right)}},
+\]
+referred to the standard normal distribution. Fisher's exact test is reported as a
+check.
+
+\paragraph{Interval.} Let $(l_j, u_j)$ be the Wilson score interval for $p_j$. The
+Newcombe hybrid score interval for $\delta$ is
+\[
+\left(\hat\delta - \sqrt{(\hat p_2 - l_2)^2 + (u_1 - \hat p_1)^2},\;
+\hat\delta + \sqrt{(u_2 - \hat p_2)^2 + (\hat p_1 - l_1)^2}\right).
+\]
+This is method 10 in Newcombe (1998). The implementation is tested against the
+worked example in that paper.
+
+\paragraph{Bootstrap.} For a binary outcome, resampling $n_j$ players with
+replacement and counting those retained is a draw from
+$\mathrm{Binomial}(n_j, \hat p_j)$, so the bootstrap distribution of $\hat\delta$
+is generated directly from two binomial draws per replicate. For rounds played,
+each replicate is a multinomial draw over the distinct observed values, which is
+equivalent to resampling players. Intervals are the 2.5th and 97.5th percentiles of
+\NBoot{} replicates. The random seed is \Seed.
+
+\paragraph{Relative change.} The ratio $\hat p_2/\hat p_1$ is given an interval on
+the log scale with standard error
+$\sqrt{(1 - \hat p_1)/x_1 + (1 - \hat p_2)/x_2}$.
+
+\paragraph{Minimum detectable effect.} Power is computed from the normal
+approximation to the $z$-test, using the pooled standard error under the null
+hypothesis and the unpooled standard error under the alternative. The minimum
+detectable effect is the difference at which power reaches 80\%, found
+numerically, at the observed control rate and realised arm sizes.
+
+\paragraph{Multiplicity.} Holm's step-down procedure is applied to the secondary
+and guardrail $p$-values as one family, and to the two subgroup tests in
+Table~\ref{tab:triggered} as another.
+
+\paragraph{Standardised difference.} With strata $s$ (fewer than 30 rounds, 30 or
+more) and weights $w_s$ equal to each stratum's share of all players,
+\[
+\hat\delta_{\mathrm{std}} = \sum_s w_s \left(\hat p_{2s} - \hat p_{1s}\right),
+\qquad
+\widehat{\mathrm{Var}}\bigl(\hat\delta_{\mathrm{std}}\bigr) = \sum_s w_s^2
+\left(\frac{\hat p_{1s}(1 - \hat p_{1s})}{n_{1s}} +
+\frac{\hat p_{2s}(1 - \hat p_{2s})}{n_{2s}}\right).
+\]
+
+\paragraph{Bayesian summary.} As a supplementary view, each retention rate is
+given a uniform prior, so that its posterior is
+$\mathrm{Beta}(1 + x_j,\, 1 + n_j - x_j)$. From one million posterior draws, the
+probability that 7-day retention is higher with the gate at level 40 is about
+\SevenBayesProb\%. The expected loss from moving the gate, the average retention
+given up if that turns out to be the worse choice, is \SevenBayesLossTreatment{}
+percentage points, against \SevenBayesLossControl{} points from keeping it. These
+figures condition on the data as recorded and do not allow for the integrity
+questions in Section~\ref{sec:pregate}.
+
+\section{Additional tables and figures}
+
+\begin{table}[H]
+\centering
+\small
+\input{generated/tab_intervals.tex}
+\caption{Intervals for the difference in retention by method.}
+\label{tab:intervals}
+\end{table}
+
+\begin{table}[H]
+\centering
+\small
+\input{generated/tab_progression.tex}
+\caption{Share of players with at least $k$ rounds in the first 14 days, by arm,
+with pointwise 95\% bootstrap intervals for the difference. The implausible record
+is excluded.}
+\label{tab:progression}
+\end{table}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.5\textwidth]{fig_rounds.pdf}
+\caption{Share of players with at least $k$ rounds, by arm, on logarithmic axes.
+The two arms are indistinguishable at this scale, which is why
+Figure~\ref{fig:progression} plots their difference.}
+\label{fig:rounds}
+\end{figure}
+
+\section{Reproducibility}
+
+Every number, table and figure in this report is produced by
+\texttt{scripts/run\_analysis.py} from the raw data file and read into the
+document at build time. Nothing is typed in by hand. The raw file is verified
+against its SHA-256 digest (beginning \texttt{\DataSha}) before use. The analysis
+was run with Python \PythonVersion, NumPy \NumpyVersion, SciPy \ScipyVersion,
+pandas \PandasVersion{} and Matplotlib \MatplotlibVersion, with exact versions of
+all dependencies pinned in \texttt{uv.lock}. The statistical routines are covered
+by unit tests against published examples and independent implementations.
+
+\section*{References}
+
+\begin{list}{}{\setlength{\leftmargin}{1.5em}\setlength{\itemindent}{-1.5em}
+\setlength{\itemsep}{2pt}\setlength{\parsep}{0pt}}
+\item Holm, S. (1979). A simple sequentially rejective multiple test procedure.
+\emph{Scandinavian Journal of Statistics}, 6, 65--70.
+\item Kohavi, R., Tang, D. and Xu, Y. (2020). \emph{Trustworthy Online Controlled
+Experiments: A Practical Guide to A/B Testing}. Cambridge University Press.
+\item Newcombe, R. G. (1998). Interval estimation for the difference between
+independent proportions: comparison of eleven methods. \emph{Statistics in
+Medicine}, 17, 873--890.
+\item Wilson, E. B. (1927). Probable inference, the law of succession, and
+statistical inference. \emph{Journal of the American Statistical Association}, 22,
+209--212.
+\end{list}
+
+\end{document}
