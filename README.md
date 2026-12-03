@@ -1,89 +1,69 @@
-# Cookie Cats gate experiment: should the first gate move from level 30 to level 40?
+# Cookie Cats Gate Experiment
 
-An independent analysis of a public A/B test dataset from the mobile game Cookie
-Cats, written up as an experiment readout for a product decision.
+I created this project to decide whether the first gate in the mobile game Cookie Cats should move from level 30 to level 40. A gate makes players wait, or pay, before they can continue, and moving it changes how long new players spend in the game before they meet it. I wanted to give a clear ship or don't-ship answer, and to check whether the experiment itself could be trusted before relying on that answer.
 
-- **Report:** [`reports/report.pdf`](reports/report.pdf)
-- **Review of a flawed readout of the same data:** [`review/review_memo.pdf`](review/review_memo.pdf)
-- **Analysis plan, fixed before outcomes were examined:** [`docs/analysis_plan.md`](docs/analysis_plan.md)
-- **Decision log:** [`DECISIONS.md`](DECISIONS.md)
+**This is an independent analysis of a public dataset.** The data come from an A/B test run by Tactile Entertainment and published through DataCamp and Kaggle. I had no access to the company, its revenue data or its decision; the recommendation is mine, based only on the released records.
 
-## The question
+## What I set out to understand
 
-Cookie Cats makes players wait, or pay, when they reach a gate in the level
-sequence. The first gate has been at level 30. In this experiment 90,189 new
-players were randomly given a version with the gate at level 30 (control) or at
-level 40 (treatment). The decision is whether to move the gate.
+In the experiment, 90,189 new players were randomly given either the original game (gate at level 30) or a version with the gate at level 40. The dataset records how many rounds each player played in their first 14 days and whether they came back one day and seven days after installing.
 
-## The answer
+My main questions were whether moving the gate changed 7-day retention, whether it changed 1-day retention or the amount people played, and whether the two groups were comparable enough for the difference to be read as an effect of the gate. I wrote the [analysis plan](docs/analysis_plan.md) before looking at any outcome, so the primary metric, the tests and the decision rule were fixed in advance.
 
-Keep the gate at level 30.
+## How I approached the work
 
-| Metric | Gate 30 | Gate 40 | Difference | 95% interval | p |
-|---|---|---|---|---|---|
-| 7-day retention (primary) | 19.02% | 18.20% | -0.82 pp | -1.33 to -0.31 | 0.0016 |
-| 1-day retention | 44.82% | 44.23% | -0.59 pp | -1.24 to +0.06 | 0.074 |
-| Mean rounds played (guardrail) | 51.34 | 51.30 | -0.04 | -1.37 to +1.31 | |
+I first checked the raw file: its checksum, its structure, duplicate players, impossible values and an extreme record of 49,854 rounds. I then ran the planned comparisons and, because the first integrity check came back borderline, a set of follow-up checks that I label clearly as added after the plan.
 
-The interval for the primary metric lies entirely below zero, which under the
-decision rule set in advance means the change should not ship.
+| Tool | How I used it |
+|---|---|
+| Python (pandas, NumPy, SciPy) | Load and validate the data, and run every test and interval |
+| matplotlib | Produce the figures in the report |
+| pytest | Test the statistical routines against published worked examples, statsmodels and simulation |
+| LaTeX (Tectonic) | Typeset the report and review memo; every number is read from the pipeline's output |
+| uv, Git and GitHub Actions | Pin dependencies, keep the history of the work and run the tests on every push |
 
-## What a quick analysis of this dataset misses
+One important decision was what to do with players who never reached either gate. A player needs 30 rounds to reach level 30, and before that point both versions of the game are identical. That makes those players a natural placebo: the groups should look the same among them. They did not, which shaped how I report the size of the effect.
 
-The headline result is easy to reproduce. The more useful finding is that the arms
-were not quite equivalent before the gate could have had any effect.
+## Main findings
 
-A player needs at least 30 rounds to reach level 30, and up to that point both
-versions of the game are identical. The share of players reaching any number of
-rounds below 30 should therefore be the same in both arms. It is not: the
-treatment arm is behind by 0.6 to 1.0 percentage points from about five rounds
-onward.
+| Question | Result | What I take from it |
+|---|---|---|
+| Did 7-day retention change? | **19.02%** with the gate at 30, **18.20%** at 40: a fall of **0.82 points** (95% interval −1.33 to −0.31, p = 0.0016) | The interval is entirely below zero, so under the rule set in advance the change should not ship |
+| Did 1-day retention change? | −0.59 points (−1.24 to +0.06) | Same direction, but not distinguishable from no change |
+| Did players play less? | Mean rounds 51.34 against 51.30 once one 49,854-round record is set aside; difference −0.04 (−1.37 to +1.31) | The guardrail metric did not move |
+| Were the groups balanced? | 44,700 against 45,489 players; p = 0.0086 against an even split | Borderline. Not enough to discard the test, but enough to check further |
+| Were the groups comparable before the gate? | Among players who could not have reached a gate, the level-40 group was already slightly less engaged | The headline figure probably overstates the effect |
+| How large is the effect after allowing for that? | −0.53 points (−0.97 to −0.09) when standardised; −0.50 points (−1.01 to +0.01) under the least favourable bound | No analysis favours level 40. The loss is best quoted as about half a point to eight tenths of a point |
 
-![Difference between arms in the share of players reaching k rounds](reports/figures/fig_progression.png)
+![Difference between the groups in the share of players reaching each number of rounds](reports/figures/fig_progression.png)
 
-Together with a borderline sample ratio check (p = 0.0086 against an even split),
-this means the headline figure probably overstates the effect of the gate.
-Standardising for the imbalance gives -0.53 pp (-0.97 to -0.09). The pessimistic
-bound on the arm imbalance gives -0.50 pp (-1.01 to +0.01). No analysis favours
-level 40, so the recommendation holds, but the size of the loss is better quoted
-as a range of roughly half a point to eight tenths of a point.
+*The groups should match until round 30, where the versions first differ. The level-40 group falls behind from about five rounds onward.*
 
-The same figure shows why a segment analysis by rounds played, which is a common
-next step with this dataset, is invalid above 30 rounds: the gates change how many
-rounds players go on to play, so the arms sort different players into each band.
-The review memo works through this.
+## My recommendation
 
-## Repository layout
+Keep the gate at level 30. Treat the retention loss from moving it as somewhere between half a point and eight tenths of a point, rather than the headline 0.82, and have the assignment and logging for this experiment checked before the figure is used for planning. The dataset has no purchase data, so I make no claim about revenue.
 
-```
-docs/analysis_plan.md     Metrics, tests and decision rule, written first
-src/abtest/
-  data.py                 Loading, checksum and structural validation
-  stats.py                Statistical routines
-  analysis.py             The analyses in the plan, plus post hoc additions
-  plots.py                Figures
-  export.py               JSON, LaTeX numbers and tables
-scripts/
-  download_data.py        Fetches the raw file and verifies its checksum
-  run_analysis.py         Runs everything and writes all outputs
-tests/                    Unit tests for the statistics and validation code
-reports/
-  report.tex              Report source; reads numbers from generated/
-  report.pdf              Built report
-  generated/              Numbers, tables and results.json written by the pipeline
-  figures/                Figures written by the pipeline
-review/
-  readout_under_review.md A flawed readout of the same data
-  review_memo.pdf         Review of that readout, issues ranked by severity
-DECISIONS.md              What was decided, what changed, and why
-```
+## Reviewing a flawed readout
 
-## Reproducing the analysis
+I also wrote a readout of the same data that makes common mistakes, and then [reviewed it](review/review_memo.pdf) as I would a colleague's work. It reaches the right decision for the wrong reasons: it reads a p-value as the probability that one version is better, treats a non-significant test as proof of no effect, and splits players by rounds played above 30, which compares differently selected groups because the gate itself changes how many rounds people play. The [review folder](review/README.md) explains how the readout was built.
 
-Requires [uv](https://docs.astral.sh/uv/) and, for the PDFs,
-[Tectonic](https://tectonic-typesetting.github.io/).
+## How I checked the work
 
-```bash
+Every figure in the report and the review memo is written by the pipeline into a LaTeX file and read at build time, so no number is typed by hand. The statistical routines are tested against Newcombe's 1998 worked examples, against statsmodels and SciPy, and by simulation (29 tests). The bootstrap is seeded, dependencies are pinned in `uv.lock`, and a clean rerun reproduces every result. Changes to the plan are recorded with reasons in [DECISIONS.md](DECISIONS.md).
+
+## Open or reproduce the project
+
+| Resource | Purpose |
+|---|---|
+| [Report (PDF)](reports/report.pdf) | Full readout: design, integrity checks, results, sensitivity and limitations |
+| [Review memo (PDF)](review/review_memo.pdf) | Critique of a flawed readout, with issues ranked by severity |
+| [Analysis plan](docs/analysis_plan.md) | Metrics, tests and decision rule, written before outcomes were examined |
+| [Decision log](DECISIONS.md) | What I decided after the plan, and why |
+| [Data notes](data/README.md) | Source, checksum, data dictionary and known quirks |
+
+The analysis needs [uv](https://docs.astral.sh/uv/); the PDFs also need [Tectonic](https://tectonic-typesetting.github.io/).
+
+```sh
 uv sync
 uv run python scripts/download_data.py
 uv run pytest
@@ -92,41 +72,19 @@ tectonic reports/report.tex
 tectonic review/review_memo.tex
 ```
 
-Or `make all`. The pipeline is seeded, so the bootstrap intervals reproduce
-exactly. Dependency versions are pinned in `uv.lock`.
-
-No number in the report is typed by hand. `run_analysis.py` writes each one to
-`reports/generated/numbers.tex` as a LaTeX macro, and the report reads them at
-build time.
+Run from the repository root, or use `make all`. The raw file is not stored in the repository; the download script fetches it and checks its SHA-256 digest.
 
 ## Methods in brief
 
-- Two-proportion z-test with a Newcombe hybrid score interval for retention,
-  cross-checked with a bootstrap interval and Fisher's exact test.
-- Bootstrap interval for the difference in mean rounds, which is too skewed for
-  normal theory, and a Mann-Whitney test.
-- Sample ratio test, and placebo checks on players who cannot have reached a gate.
-- Holm adjustment for secondary and subgroup tests.
-- Post-stratified estimate to allow for the pre-gate imbalance.
-- Minimum detectable effect at 80% power for the realised sample.
+- Two-proportion z-test with a Newcombe hybrid score interval for retention, cross-checked with a bootstrap and Fisher's exact test.
+- Bootstrap interval for the difference in mean rounds, which is too skewed for normal theory, with a Mann–Whitney test alongside.
+- Sample ratio test, and placebo checks on players who could not have reached a gate.
+- Holm adjustment for the secondary and subgroup tests.
+- Post-stratified estimate and a worst-case bound to allow for the imbalance between the groups.
+- Minimum detectable effect at 80% power for the sample achieved (0.73 points).
 
-The statistical routines are tested against published worked examples (Newcombe
-1998), against statsmodels and SciPy, and by simulation.
+## Scope and limitations
 
-## Data
+There are no revenue data, so the recommendation rests on retention alone. There are no player attributes or install dates, so I could not examine segments or novelty effects, and retention is recorded only at day 1 and day 7. The integrity checks point to a problem with assignment or logging, but the data cannot say which. Section 7 of the report discusses each of these.
 
-The dataset was released by Tactile Entertainment and distributed through
-DataCamp and Kaggle. It is not stored in this repository; `download_data.py`
-fetches it and checks its SHA-256 digest. See [`data/README.md`](data/README.md)
-for the data dictionary and known quirks.
-
-## Limitations
-
-There is no revenue data, so the recommendation rests on retention alone. There
-are no player attributes or install dates, so segment and novelty effects cannot
-be examined. Retention is recorded only at day 1 and day 7. These are discussed in
-section 7 of the report.
-
-## Licence
-
-Code is released under the MIT licence. See [`LICENSE`](LICENSE).
+Code is released under the [MIT licence](LICENSE).
