@@ -1,0 +1,118 @@
+\documentclass[11pt,a4paper]{article}
+
+\usepackage{fontspec}
+\usepackage[a4paper,margin=1in]{geometry}
+\usepackage{microtype}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage[hidelinks]{hyperref}
+
+\input{../reports/generated/numbers.tex}
+\input{../reports/meta.tex}
+
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{6pt}
+\frenchspacing
+\pagestyle{plain}
+
+\begin{document}
+
+{\large\bfseries Review memo}
+
+\begin{tabular}{@{}ll}
+Document reviewed: & ``Cookie Cats A/B Test Results'' (\texttt{readout\_under\_review.md}) \\
+Reviewer: & \reportauthor \\
+Date: & \reportdate \\
+\end{tabular}
+
+\rule{\textwidth}{0.4pt}
+
+\textbf{Verdict.} The recommendation, to keep the gate at level 30, is supported
+by the data and can stand. The document should not be issued as it is. Its
+strongest claim rests on an invalid comparison, several statements say more than
+the tests allow, and it reports no interval for any effect. The figures themselves
+are correct: every rate and $p$-value was recomputed from the raw data and
+reproduces. Revise and resubmit.
+
+\textbf{Issues, in order of severity.}
+
+\begin{tabularx}{\textwidth}{@{}rlX@{}}
+\toprule
+ & Severity & Issue \\
+\midrule
+1 & Major & Segment analysis conditions on a variable the treatment changes \\
+2 & Major & No integrity checks; balance is asserted, not tested \\
+3 & Major & $p$-value read as the probability that one arm is better \\
+4 & Major & No effect size or interval for any result \\
+5 & Major & ``No effect'' concluded from a non-significant test on an outlier-driven mean \\
+6 & Moderate & No primary metric and no control for multiple tests \\
+7 & Moderate & Revenue claim without revenue data \\
+8 & Minor & Relative change quoted as if absolute; ``no further testing'' \\
+\bottomrule
+\end{tabularx}
+
+\textbf{1. The segment analysis is not a valid comparison.} The readout splits
+players by total rounds played and reports a 3.5-point retention loss among those
+with 40 to 99 rounds, calling it the key insight. Rounds played beyond the first
+gate is affected by where the gate is. Control players are held at 30 rounds and
+treatment players at 40, so the two arms sort different players into each band.
+The share of players reaching 50 rounds is \CurveFiftyDiff{} points higher in the
+treatment arm even though it was lower before either gate. The 40--99 band
+therefore compares two differently selected groups, and its difference cannot be
+read as an effect of the gate. The same applies to the 30--39 and 100+ bands.
+\emph{Fix:} remove the table. The only split that preserves the randomisation is
+at or below 30 rounds, before the versions differ. Among players with 30 or more
+rounds the difference is \TrigSevenDiff{} points (\TrigSevenLower{} to
+\TrigSevenUpper), which does not single out any band.
+
+\textbf{2. Balance is asserted without a test.} ``Roughly balanced, so the
+randomization worked'' is not a check. A chi-square test of 44{,}700 against
+45{,}489 gives $p = \SrmP$, which is borderline and should be reported. The
+readout's own table also contains a warning it does not recognise: a significant
+difference among players with 0--29 rounds, who cannot have reached either gate.
+That is a failed placebo check, and the readout presents it as a finding.
+\emph{Fix:} add a sample ratio test and a pre-gate comparison, state the results,
+and say what they imply for the size of the estimate.
+
+\textbf{3. A $p$-value is not the probability that an arm is better.}
+``Since $p = 0.0016$, there is a 99.8\% probability that gate\_30 has better
+retention'' is incorrect. The $p$-value is the probability of a difference at
+least this large if the arms were truly equal. The bootstrap statement has the
+same problem in a different form: 500 resamples cannot distinguish 100\% from
+99.8\%, and the share of resamples favouring one arm is not a posterior
+probability. \emph{Fix:} report the estimate and interval. If a probability
+statement is wanted, compute one from a stated model and prior.
+
+\textbf{4. No effect sizes with uncertainty.} A reader cannot tell from the
+readout whether the retention difference is large or small, or how well it is
+known. \emph{Fix:} report the difference in 7-day retention as \SevenDiff{}
+percentage points with a 95\% interval of \SevenLower{} to \SevenUpper, and give
+the same for the other metrics.
+
+\textbf{5. Absence of significance is not evidence of no effect.} A $t$-test with
+$p = 0.376$ does not prove that the gate has no effect on play. The test is also
+compromised: one control record shows \MaxRounds{} rounds, which raises the
+control mean by more than a round and its standard deviation from
+\RoundsSdControl{} to \RoundsSdControlAll. \emph{Fix:} report the difference in
+means with a bootstrap interval, with and without that record. Without it the
+interval is \RoundsLower{} to \RoundsUpper{} rounds, which is what the data
+actually rule out.
+
+\textbf{6. No primary metric, no multiplicity control.} Seven tests are reported
+with equal standing and one, at $p = 0.0755$, is called marginally significant.
+\emph{Fix:} name 7-day retention as primary and give the reason, adjust the
+remaining $p$-values, and drop ``marginally significant''.
+
+\textbf{7. The revenue claim is unsupported.} The dataset has no purchase data. A
+later gate could earn more per player with lower retention, or less.
+\emph{Fix:} limit the claim to retention and list revenue as an open question.
+
+\textbf{8. Presentation.} The recommendation says retention falls ``by 4.3\%''
+without saying this is relative. The absolute change is \SevenAbsDiff{} points.
+``No further testing is needed'' should be removed in light of items 2 and 7.
+
+\textbf{What the readout gets right.} It reaches the correct recommendation,
+treats 7-day retention as the more informative metric, and its arithmetic is
+accurate throughout. The corrected analysis is in \texttt{reports/report.pdf}.
+
+\end{document}
